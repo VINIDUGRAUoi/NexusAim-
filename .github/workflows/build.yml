@@ -1,70 +1,48 @@
 name: Build NexusAim APK
-
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
-
+    branches: [main]
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Configure Java 17
+      - uses: actions/checkout@v4
+      - name: Extrair projeto Java enviado como ZIP
+        run: |
+          test -s NexusAim_Java_v1.1_Funcional.zip
+          mkdir -p /tmp/nexusaim
+          unzip -q NexusAim_Java_v1.1_Funcional.zip -d /tmp/nexusaim
+          cp -R /tmp/nexusaim/NexusAim/. .
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Configure Android SDK
+      - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: ''
-
-      - name: Extract project ZIP
+      - name: Instalar pacotes Android SDK
         run: |
-          test -f NexusAim_Java_GitHub.zip
-          unzip -o NexusAim_Java_GitHub.zip -d /tmp/nexusaim
-          test -f /tmp/nexusaim/NexusAim/settings.gradle
-          cp -R /tmp/nexusaim/NexusAim/. .
-
-      - name: Install required Android SDK packages
-        run: |
-          sdkmanager --install \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-          sdkmanager --list_installed
-
-      - name: Configure Gradle 8.7
+          yes | sdkmanager --licenses
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+      - name: Configurar Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-
-      - name: Check project files
+      - name: Validar fontes
         run: |
           test -f settings.gradle
-          test -f build.gradle
-          test -f app/build.gradle
-          test -f app/src/main/AndroidManifest.xml
           test -f app/src/main/java/com/nexusaim/MainActivity.java
           test -f app/src/main/java/com/nexusaim/FloatingPanelService.java
-
-      - name: Build debug APK
+          test -f app/src/main/java/com/nexusaim/DemoActivity.java
+          test -f app/src/main/java/com/nexusaim/DemoSceneView.java
+      - name: Compilar APK
         run: gradle --no-daemon --stacktrace assembleDebug
-
-      - name: Verify APK
-        run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          ls -lh "$APK"
-          file "$APK"
-
-      - name: Upload APK artifact
+      - name: Verificar APK
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
+      - name: Enviar APK como artefato
         uses: actions/upload-artifact@v4
         with:
           name: NexusAim-debug-apk
